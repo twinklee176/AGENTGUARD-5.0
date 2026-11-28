@@ -1,0 +1,13 @@
+{
+  "model_id": "model_neu_surface_defect",
+  "dataset_id": "neu_surface_defect",
+  "name": "neu_surface_defect Visual Classifier",
+  "algorithm": "LightweightSurfaceCNN (PyTorch) + Grad-CAM",
+  "version": "v1.0.8",
+  "artifact_path": "C:\\Users\\twink\\.gemini\\antigravity\\scratch\\AGENTGUARD-5.0\\models\\neu_surface_defect\\model.pt",
+  "confusion_matrix_path": "C:\\Users\\twink\\.gemini\\antigravity\\scratch\\AGENTGUARD-5.0\\models\\neu_surface_defect\\confusion_matrix.png",
+  "status": "COMPLETED",
+  "last_trained_at": "2026-11-28T19:53:34.910731+00:00",
+  "duration_seconds": 323.23,
+  "is_sampled": false
+}

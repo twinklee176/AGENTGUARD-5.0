@@ -1,0 +1,28 @@
+{
+  "dataset_id": "nasa_cmapss",
+  "task": "rul_regression",
+  "metrics": {
+    "best_model": "HistGradientBoostingRegressor",
+    "mae": 11.712,
+    "rmse": 17.255,
+    "r2": 0.829,
+    "sensor_importance": {
+      "sensor_11": 0.4121,
+      "time_cycles": 0.3527,
+      "sensor_9": 0.0546,
+      "sensor_4": 0.0325,
+      "sensor_12": 0.0217,
+      "sensor_15": 0.0169,
+      "sensor_7": 0.0167,
+      "sensor_14": 0.0157,
+      "sensor_21": 0.0117,
+      "sensor_3": 0.0107,
+      "sensor_2": 0.0106,
+      "sensor_8": 0.0099
+    },
+    "train_engines": 75,
+    "test_engines": 25,
+    "subset_file": "train_FD001.txt"
+  },
+  "duration_seconds": 14.9
+}

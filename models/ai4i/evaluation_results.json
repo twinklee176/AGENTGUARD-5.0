@@ -1,0 +1,51 @@
+{
+  "dataset_id": "ai4i",
+  "task": "sensor_classification",
+  "metrics": {
+    "best_model": "HistGradientBoosting",
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "roc_auc": 1.0,
+    "confusion_matrix": [
+      [
+        1449,
+        0
+      ],
+      [
+        0,
+        51
+      ]
+    ],
+    "feature_importance": {
+      "cat__Failure Type_No Failure": 0.4687,
+      "num__Torque [Nm]": 0.1068,
+      "num__Rotational speed [rpm]": 0.0949,
+      "cat__Failure Type_Power Failure": 0.0819,
+      "cat__Failure Type_Heat Dissipation Failure": 0.056,
+      "num__Tool wear [min]": 0.0558,
+      "cat__Failure Type_Overstrain Failure": 0.0483,
+      "cat__Failure Type_Tool Wear Failure": 0.0337,
+      "num__Air temperature [K]": 0.0317,
+      "num__Process temperature [K]": 0.0149,
+      "cat__Type_L": 0.0027,
+      "cat__Type_M": 0.0024,
+      "cat__Failure Type_Random Failures": 0.0013,
+      "cat__Type_H": 0.0009
+    },
+    "candidates": {
+      "RandomForest": {
+        "val_f1": 0.98
+      },
+      "HistGradientBoosting": {
+        "val_f1": 0.98
+      }
+    },
+    "dropped_leakage_columns": [
+      "UDI",
+      "Product ID"
+    ]
+  },
+  "duration_seconds": 142.91
+}

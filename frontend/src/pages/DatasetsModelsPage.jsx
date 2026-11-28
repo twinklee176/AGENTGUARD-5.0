@@ -6,8 +6,10 @@ import { StatusBadge } from '../components/StatusBadge'
 export function DatasetsModelsPage({ datasets = [], models = [], onRefresh }) {
   const [busyId, setBusyId] = useState(null)
   const [pathDrafts, setPathDrafts] = useState({})
-  const [uploadCategory, setUploadCategory] = useState('screw')
-  const [uploadSplit, setUploadSplit] = useState('train/good')
+  const [uploadCategory, setUploadCategory] = useState('')
+  const [uploadSplit, setUploadSplit] = useState('train')
+  const [sampleLimit, setSampleLimit] = useState('300')
+  const [epochs, setEpochs] = useState('5')
   const [feedback, setFeedback] = useState(null)
 
   const handleScan = async () => {
@@ -59,13 +61,27 @@ export function DatasetsModelsPage({ datasets = [], models = [], onRefresh }) {
     setBusyId(`train-${datasetId}`)
     setFeedback(null)
     try {
-      const res = await api.trainDataset(datasetId)
+      const res = await api.trainDataset(datasetId, {
+        sample_limit: sampleLimit ? Number(sampleLimit) : undefined,
+        epochs: epochs ? Number(epochs) : 5,
+        background: true,
+      })
       await onRefresh?.()
-      setFeedback({ type: 'success', text: `Trained ${datasetId} model successfully (${res.status}).` })
+      setFeedback({ type: 'success', text: `Queued sequential training for ${datasetId} (${res.mode || 'started'}).` })
     } catch (err) {
       setFeedback({ type: 'error', text: err.message })
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const handleCancel = async (datasetId) => {
+    try {
+      await api.cancelTraining(datasetId)
+      await onRefresh?.()
+      setFeedback({ type: 'success', text: `Cancellation requested for ${datasetId}.` })
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message })
     }
   }
 
@@ -75,7 +91,7 @@ export function DatasetsModelsPage({ datasets = [], models = [], onRefresh }) {
         <div>
           <h2 className="text-xl font-bold text-white">Dataset & Model Management</h2>
           <p className="text-xs text-slate-400">
-            Five separate industrial ML pipelines (MVTec AD, VisA, MVTec LOCO AD, HAI, SWaT). Unavailable datasets show NOT AVAILABLE and never fabricate metrics.
+            Four separate industrial ML pipelines (NEU Surface Defect Database, GC10-DET, AI4I 2020 Predictive Maintenance, NASA CMAPSS). Unavailable datasets show NOT DOWNLOADED and never fabricate metrics.
           </p>
         </div>
         <button
@@ -88,23 +104,45 @@ export function DatasetsModelsPage({ datasets = [], models = [], onRefresh }) {
         </button>
       </div>
 
-      {/* Upload helper for visual datasets */}
-      <div className="glass-panel rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      {/* Upload & Training Controls */}
+      <div className="glass-panel rounded-xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
         <div>
-          <label className="block text-slate-400 mb-1">Visual Upload Category (MVTec AD / VisA / LOCO)</label>
+          <label className="block text-slate-400 mb-1">Visual Class / Category (NEU / GC10-DET)</label>
           <input
             type="text"
             value={uploadCategory}
             onChange={(e) => setUploadCategory(e.target.value)}
+            placeholder="e.g. crazing, scratches"
             className="w-full px-3 py-1.5 rounded-lg bg-navy-900 border border-slate-700 text-white font-mono"
           />
         </div>
         <div>
-          <label className="block text-slate-400 mb-1">Visual Upload Split Subfolder</label>
+          <label className="block text-slate-400 mb-1">Upload Split Subfolder</label>
           <input
             type="text"
             value={uploadSplit}
             onChange={(e) => setUploadSplit(e.target.value)}
+            className="w-full px-3 py-1.5 rounded-lg bg-navy-900 border border-slate-700 text-white font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-slate-400 mb-1">Sample Limit (optional)</label>
+          <input
+            type="number"
+            value={sampleLimit}
+            onChange={(e) => setSampleLimit(e.target.value)}
+            placeholder="Full dataset"
+            className="w-full px-3 py-1.5 rounded-lg bg-navy-900 border border-slate-700 text-white font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-slate-400 mb-1">Epochs (Visual CNN)</label>
+          <input
+            type="number"
+            min="1"
+            max="50"
+            value={epochs}
+            onChange={(e) => setEpochs(e.target.value)}
             className="w-full px-3 py-1.5 rounded-lg bg-navy-900 border border-slate-700 text-white font-mono"
           />
         </div>
@@ -205,14 +243,24 @@ export function DatasetsModelsPage({ datasets = [], models = [], onRefresh }) {
                   />
                 </label>
 
-                <button
-                  onClick={() => handleTrain(ds.dataset_id)}
-                  disabled={busyId === `train-${ds.dataset_id}` || ds.availability_status !== 'AVAILABLE'}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold disabled:opacity-40"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  {busyId === `train-${ds.dataset_id}` ? 'Training...' : 'Train & Evaluate'}
-                </button>
+                <div className="flex items-center gap-2">
+                  {ds.training_status === 'TRAINING' && (
+                    <button
+                      onClick={() => handleCancel(ds.dataset_id)}
+                      className="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-semibold hover:bg-rose-500/30"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleTrain(ds.dataset_id)}
+                    disabled={busyId === `train-${ds.dataset_id}` || ds.availability_status === 'NOT DOWNLOADED'}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold disabled:opacity-40"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    {busyId === `train-${ds.dataset_id}` || ds.training_status === 'TRAINING' ? 'Training...' : 'Train & Evaluate'}
+                  </button>
+                </div>
               </div>
             </div>
           )

@@ -5,15 +5,22 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.config import runtime_policy, settings
 from app.database import get_db
 from app.ml.registry import (
+    evaluate_saved_model,
+    get_consolidated_report,
+    get_disk_status,
+    get_training_manager,
+    load_unload_model,
+    predict_predictive_maintenance,
     predict_visual_anomaly,
+    start_training_jobs,
     sync_datasets_and_models,
-    train_dataset_model,
 )
 from app.models.db_models import (
     Agent,
@@ -37,9 +44,11 @@ from app.schemas.schemas import (
     CommandRequest,
     DatasetPathUpdateRequest,
     MachineLimitsUpdateRequest,
+    MaintenancePredictRequest,
     PolicyUpdateRequest,
     RiskAnalysisRequest,
     SensorSimRequest,
+    TrainDatasetsRequest,
     WhatIfRequest,
 )
 from app.security.auth import authenticate_agent, rate_limiter, replay_protector, verify_operator_token
@@ -533,33 +542,67 @@ def what_if_endpoint(req: WhatIfRequest, db: Session = Depends(get_db)):
 def list_datasets(db: Session = Depends(get_db)):
     sync_datasets_and_models(db)
     rows = db.query(DatasetMetadata).order_by(DatasetMetadata.dataset_id).all()
+    models_by_ds = {m.dataset_id: m for m in db.query(ModelMetadata).all()}
+    tm = get_training_manager()
+    jobs = tm.get_all_job_statuses()
+    disk = get_disk_status()
+
     return {
+        "disk_space": disk,
         "datasets": [
             {
                 "dataset_id": d.dataset_id,
                 "name": d.name,
+                "dataset_type": d.dataset_type,
                 "category": d.category,
                 "official_source": d.official_source,
                 "path": d.path,
+                "resolved_path": d.resolved_path,
                 "availability_status": d.availability_status,
+                "status_reason": d.status_reason,
+                "next_action": d.next_action,
+                "size_mb": d.size_mb,
                 "num_samples": d.num_samples,
+                "num_classes": d.num_classes,
+                "class_distribution": json.loads(d.class_distribution_json or "{}"),
                 "num_features": d.num_features,
+                "train_count": d.train_count,
+                "val_count": d.val_count,
+                "test_count": d.test_count,
+                "annotations_available": d.annotations_available,
+                "annotation_detail": d.annotation_detail,
                 "categories": json.loads(d.categories_json or "[]"),
                 "preprocessing_status": d.preprocessing_status,
+                "selected_model": d.selected_model,
                 "training_status": d.training_status,
                 "model_status": d.model_status,
+                "is_sampled": d.is_sampled,
                 "evaluation_results": json.loads(d.evaluation_json or '{"status": "NOT EVALUATED"}'),
+                "job_status": jobs.get(d.dataset_id, {}),
+                "model_version": models_by_ds[d.dataset_id].version if d.dataset_id in models_by_ds else None,
+                "artifact_path": models_by_ds[d.dataset_id].artifact_path if d.dataset_id in models_by_ds else None,
+                "is_loaded": models_by_ds[d.dataset_id].is_loaded if d.dataset_id in models_by_ds else False,
+                "last_trained_at": (
+                    models_by_ds[d.dataset_id].last_trained_at.isoformat()
+                    if d.dataset_id in models_by_ds and models_by_ds[d.dataset_id].last_trained_at
+                    else None
+                ),
                 "updated_at": d.updated_at.isoformat() if d.updated_at else None,
             }
             for d in rows
-        ]
+        ],
     }
 
 
 @router.post("/datasets/scan")
+@router.post("/datasets/refresh")
 def rescan_datasets(db: Session = Depends(get_db)):
-    sync_datasets_and_models(db)
     return list_datasets(db)
+
+
+@router.get("/datasets/disk-space")
+def dataset_disk_space():
+    return get_disk_status()
 
 
 @router.put("/datasets/{dataset_id}/path")
@@ -580,30 +623,35 @@ async def upload_dataset_files(
     dataset_id: str,
     file: UploadFile = File(...),
     category: Optional[str] = Form(default=None),
-    split: Optional[str] = Form(default="train/good"),
+    split: Optional[str] = Form(default="train"),
     db: Session = Depends(get_db),
 ):
     ds = db.query(DatasetMetadata).filter(DatasetMetadata.dataset_id == dataset_id).first()
     if not ds:
         raise HTTPException(status_code=404, detail=f"Dataset '{dataset_id}' not found.")
 
+    disk = get_disk_status()
+    raw = await file.read()
+    needed_mb = (len(raw) * 3) / (1024 ** 2)
+    if disk["free_gb"] * 1024 < needed_mb + 100:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Insufficient disk space ({disk['free_gb']} GB free) for upload/extraction.",
+        )
+
     target_root = Path(ds.path)
     target_root.mkdir(parents=True, exist_ok=True)
-    raw = await file.read()
     filename = Path(file.filename or "upload.bin").name
 
     if filename.lower().endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             for member in zf.infolist():
-                # Prevent zip-slip path traversal
                 dest = (target_root / member.filename).resolve()
                 if not str(dest).startswith(str(target_root.resolve())):
                     raise HTTPException(status_code=400, detail="Unsafe zip archive path.")
             zf.extractall(target_root)
     else:
-        dest_dir = target_root
-        if dataset_id in ("mvtec_ad", "visa", "mvtec_loco") and category:
-            dest_dir = target_root / category / split
+        dest_dir = target_root / category / split if category else target_root
         dest_dir.mkdir(parents=True, exist_ok=True)
         (dest_dir / filename).write_bytes(raw)
 
@@ -611,21 +659,74 @@ async def upload_dataset_files(
     return {"status": "UPLOADED", "dataset_id": dataset_id, "filename": filename}
 
 
+@router.post("/datasets/train")
+def train_multiple_datasets(req: TrainDatasetsRequest):
+    return start_training_jobs(
+        req.dataset_ids,
+        {
+            "sample_limit": req.sample_limit,
+            "image_size": req.image_size,
+            "batch_size": req.batch_size,
+            "epochs": req.epochs,
+            "output_dir": req.output_dir,
+            "overwrite": req.overwrite,
+        },
+        background=req.background,
+    )
+
+
 @router.post("/datasets/{dataset_id}/train")
 def train_dataset_endpoint(
     dataset_id: str,
-    category: Optional[str] = Query(default=None),
+    sample_limit: Optional[int] = Query(default=None),
+    image_size: int = Query(default=96),
+    batch_size: int = Query(default=16),
+    epochs: int = Query(default=5),
+    background: bool = Query(default=True),
     db: Session = Depends(get_db),
 ):
-    try:
-        res = train_dataset_model(db, dataset_id, category=category)
-        return {"status": "TRAINED", "dataset_id": dataset_id, **res}
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Training failed: {exc}")
+    ds = db.query(DatasetMetadata).filter(DatasetMetadata.dataset_id == dataset_id).first()
+    if not ds:
+        raise HTTPException(status_code=404, detail=f"Dataset '{dataset_id}' not found.")
+    return start_training_jobs(
+        [dataset_id],
+        {
+            "sample_limit": sample_limit,
+            "image_size": image_size,
+            "batch_size": batch_size,
+            "epochs": epochs,
+            "overwrite": True,
+        },
+        background=background,
+    )
+
+
+@router.post("/datasets/{dataset_id}/cancel")
+def cancel_dataset_training(dataset_id: str):
+    tm = get_training_manager()
+    cancelled = tm.cancel_job(dataset_id)
+    return {"dataset_id": dataset_id, "cancel_requested": cancelled}
+
+
+@router.get("/datasets/{dataset_id}/logs")
+def get_dataset_training_logs(dataset_id: str, tail: int = Query(default=80, ge=1, le=500)):
+    tm = get_training_manager()
+    return {
+        "dataset_id": dataset_id,
+        "job_status": tm.get_job_status(dataset_id),
+        "lines": tm.read_logs(dataset_id, tail=tail),
+    }
+
+
+@router.get("/datasets/{dataset_id}/plot/{plot_name}")
+def get_dataset_plot(dataset_id: str, plot_name: str):
+    allowed = {"confusion_matrix.png", "feature_importance.png", "sensor_importance.png"}
+    if plot_name not in allowed:
+        raise HTTPException(status_code=400, detail="Invalid plot name.")
+    p = settings.MODELS_DIR / dataset_id / plot_name
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="Plot not generated yet.")
+    return FileResponse(str(p), media_type="image/png")
 
 
 @router.get("/models")
@@ -641,7 +742,11 @@ def list_models(db: Session = Depends(get_db)):
                 "algorithm": m.algorithm,
                 "version": m.version,
                 "artifact_path": m.artifact_path,
+                "confusion_matrix_path": m.confusion_matrix_path,
                 "status": m.status,
+                "is_loaded": m.is_loaded,
+                "is_sampled": m.is_sampled,
+                "duration_seconds": m.duration_seconds,
                 "metrics": json.loads(m.metrics_json or '{"status": "NOT EVALUATED"}'),
                 "last_trained_at": m.last_trained_at.isoformat() if m.last_trained_at else None,
             }
@@ -650,9 +755,32 @@ def list_models(db: Session = Depends(get_db)):
     }
 
 
+@router.post("/models/{dataset_id}/evaluate")
+def evaluate_model_endpoint(dataset_id: str, db: Session = Depends(get_db)):
+    return evaluate_saved_model(db, dataset_id)
+
+
+@router.post("/models/{dataset_id}/load")
+def load_model_endpoint(dataset_id: str, db: Session = Depends(get_db)):
+    try:
+        return load_unload_model(db, dataset_id, load=True)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/models/{dataset_id}/unload")
+def unload_model_endpoint(dataset_id: str, db: Session = Depends(get_db)):
+    return load_unload_model(db, dataset_id, load=False)
+
+
+@router.get("/reports/training")
+def consolidated_training_report():
+    return get_consolidated_report()
+
+
 @router.post("/inspection/predict")
 async def predict_inspection(
-    dataset_id: str = Form(default="mvtec_ad"),
+    dataset_id: str = Form(default="neu_surface_defect"),
     category: Optional[str] = Form(default=None),
     file: UploadFile = File(...),
 ):
@@ -660,6 +788,14 @@ async def predict_inspection(
     try:
         res = predict_visual_anomaly(dataset_id, image_bytes, category=category)
         return res
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/maintenance/predict")
+def predict_maintenance(req: MaintenancePredictRequest):
+    try:
+        return predict_predictive_maintenance(req.dataset_id, req.sensor_data)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

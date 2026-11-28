@@ -1,0 +1,6 @@
+{
+  "dataset_id": "nasa_cmapss",
+  "train_count": 15569,
+  "test_count": 5062,
+  "num_features": 25
+}

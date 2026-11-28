@@ -1,0 +1,70 @@
+[2026-11-28 18:57:29 UTC] Starting visual classification training for 'neu_surface_defect' from 'data\mvtec_ad\NEU-DET'.
+[2026-11-28 18:57:31 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=144, val=18, test=18.
+[2026-11-28 18:57:39 UTC] Epoch 1/3 | train_loss=1.4914 | val_acc=0.2778 | val_f1=0.2500
+[2026-11-28 18:57:40 UTC] Epoch 2/3 | train_loss=1.2147 | val_acc=0.3333 | val_f1=0.2262
+[2026-11-28 18:57:41 UTC] Epoch 3/3 | train_loss=1.0721 | val_acc=0.5556 | val_f1=0.4621
+[2026-11-28 18:57:43 UTC] Training COMPLETED in 11.93s. Test accuracy=0.3889, F1=0.2652.
+[2026-11-28 19:42:57 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\mvtec_ad\NEU-DET'.
+[2026-11-28 19:42:57 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\mvtec_ad\NEU-DET'.
+[2026-11-28 19:42:58 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:42:58 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:43:05 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\mvtec_ad\NEU-DET'.
+[2026-11-28 19:43:07 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:44:06 UTC] Epoch 1/5 | train_loss=1.0671 | val_acc=0.6556 | val_f1=0.6183
+[2026-11-28 19:44:09 UTC] Epoch 1/5 | train_loss=1.0704 | val_acc=0.4833 | val_f1=0.4393
+[2026-11-28 19:44:11 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\neu_surface_defect'.
+[2026-11-28 19:44:12 UTC] Epoch 1/5 | train_loss=1.1163 | val_acc=0.4444 | val_f1=0.4053
+[2026-11-28 19:44:13 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:44:49 UTC] Epoch 2/5 | train_loss=0.6991 | val_acc=0.6722 | val_f1=0.6258
+[2026-11-28 19:44:50 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\neu_surface_defect'.
+[2026-11-28 19:44:51 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:45:10 UTC] Epoch 2/5 | train_loss=0.7502 | val_acc=0.6833 | val_f1=0.6834
+[2026-11-28 19:45:23 UTC] Epoch 2/5 | train_loss=0.7952 | val_acc=0.6556 | val_f1=0.6138
+[2026-11-28 19:45:43 UTC] Epoch 3/5 | train_loss=0.5235 | val_acc=0.7111 | val_f1=0.7197
+[2026-11-28 19:46:11 UTC] Epoch 1/5 | train_loss=1.1006 | val_acc=0.6611 | val_f1=0.6160
+[2026-11-28 19:46:20 UTC] Epoch 3/5 | train_loss=0.5872 | val_acc=0.7778 | val_f1=0.7683
+[2026-11-28 19:46:31 UTC] Epoch 1/5 | train_loss=1.1248 | val_acc=0.3889 | val_f1=0.3638
+[2026-11-28 19:46:33 UTC] Epoch 4/5 | train_loss=0.4710 | val_acc=0.7611 | val_f1=0.7641
+[2026-11-28 19:46:53 UTC] Epoch 3/5 | train_loss=0.6166 | val_acc=0.7167 | val_f1=0.7213
+[2026-11-28 19:47:11 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\neu_surface_defect'.
+[2026-11-28 19:47:13 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:47:32 UTC] Epoch 5/5 | train_loss=0.4348 | val_acc=0.8278 | val_f1=0.8233
+[2026-11-28 19:47:35 UTC] Epoch 4/5 | train_loss=0.5027 | val_acc=0.6778 | val_f1=0.6466
+[2026-11-28 19:47:38 UTC] Epoch 2/5 | train_loss=0.7790 | val_acc=0.6167 | val_f1=0.5790
+[2026-11-28 19:47:41 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\neu_surface_defect'.
+[2026-11-28 19:47:45 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:47:46 UTC] Training COMPLETED in 283.97s. Test accuracy=0.7944, F1=0.7849.
+[2026-11-28 19:48:10 UTC] Starting visual classification training for 'neu_surface_defect' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\neu_surface_defect'.
+[2026-11-28 19:48:13 UTC] Discovered 6 classes: ['crazing', 'inclusion', 'patches', 'pitted_surface', 'rolled-in_scale', 'scratches']. Split (official_split_preserved): train=1440, val=180, test=180.
+[2026-11-28 19:48:24 UTC] Epoch 2/5 | train_loss=0.7429 | val_acc=0.4611 | val_f1=0.4343
+[2026-11-28 19:48:33 UTC] Epoch 1/5 | train_loss=1.0850 | val_acc=0.6556 | val_f1=0.6177
+[2026-11-28 19:49:00 UTC] Epoch 1/5 | train_loss=1.1446 | val_acc=0.6778 | val_f1=0.6627
+[2026-11-28 19:49:01 UTC] Epoch 4/5 | train_loss=0.5101 | val_acc=0.7389 | val_f1=0.7353
+[2026-11-28 19:49:12 UTC] Epoch 5/5 | train_loss=0.4715 | val_acc=0.5556 | val_f1=0.5152
+[2026-11-28 19:49:20 UTC] Training COMPLETED in 380.2s. Test accuracy=0.7722, F1=0.7676.
+[2026-11-28 19:49:36 UTC] Epoch 3/5 | train_loss=0.6048 | val_acc=0.6278 | val_f1=0.6228
+[2026-11-28 19:49:49 UTC] Epoch 2/5 | train_loss=0.7283 | val_acc=0.6667 | val_f1=0.6407
+[2026-11-28 19:50:01 UTC] Epoch 2/5 | train_loss=0.6996 | val_acc=0.6889 | val_f1=0.6563
+[2026-11-28 19:50:21 UTC] Epoch 3/5 | train_loss=0.6412 | val_acc=0.6889 | val_f1=0.6393
+[2026-11-28 19:50:23 UTC] Epoch 1/5 | train_loss=1.0460 | val_acc=0.6833 | val_f1=0.6480
+[2026-11-28 19:50:46 UTC] Epoch 3/5 | train_loss=0.5987 | val_acc=0.6833 | val_f1=0.6453
+[2026-11-28 19:50:50 UTC] Epoch 5/5 | train_loss=0.4920 | val_acc=0.7000 | val_f1=0.6968
+[2026-11-28 19:50:51 UTC] Epoch 3/5 | train_loss=0.5845 | val_acc=0.7056 | val_f1=0.6674
+[2026-11-28 19:50:57 UTC] Epoch 4/5 | train_loss=0.5608 | val_acc=0.7167 | val_f1=0.7237
+[2026-11-28 19:51:00 UTC] Training COMPLETED in 471.38s. Test accuracy=0.7500, F1=0.7460.
+[2026-11-28 19:51:38 UTC] Epoch 4/5 | train_loss=0.4914 | val_acc=0.8500 | val_f1=0.8449
+[2026-11-28 19:51:41 UTC] Epoch 4/5 | train_loss=0.5140 | val_acc=0.7111 | val_f1=0.6738
+[2026-11-28 19:51:44 UTC] Epoch 4/5 | train_loss=0.5192 | val_acc=0.7444 | val_f1=0.7210
+[2026-11-28 19:51:48 UTC] Epoch 2/5 | train_loss=0.7329 | val_acc=0.5611 | val_f1=0.5197
+[2026-11-28 19:52:04 UTC] Epoch 5/5 | train_loss=0.4985 | val_acc=0.7444 | val_f1=0.6958
+[2026-11-28 19:52:15 UTC] Training COMPLETED in 481.25s. Test accuracy=0.7000, F1=0.7056.
+[2026-11-28 19:52:20 UTC] Epoch 5/5 | train_loss=0.4442 | val_acc=0.8111 | val_f1=0.7990
+[2026-11-28 19:52:24 UTC] Training COMPLETED in 281.64s. Test accuracy=0.8389, F1=0.8358.
+[2026-11-28 19:52:29 UTC] Epoch 5/5 | train_loss=0.4521 | val_acc=0.8667 | val_f1=0.8658
+[2026-11-28 19:52:33 UTC] Training COMPLETED in 320.31s. Test accuracy=0.8611, F1=0.8610.
+[2026-11-28 19:52:42 UTC] Epoch 5/5 | train_loss=0.4706 | val_acc=0.7722 | val_f1=0.7663
+[2026-11-28 19:52:45 UTC] Epoch 3/5 | train_loss=0.5887 | val_acc=0.7222 | val_f1=0.6877
+[2026-11-28 19:52:46 UTC] Training COMPLETED in 474.43s. Test accuracy=0.7667, F1=0.7611.
+[2026-11-28 19:53:10 UTC] Epoch 4/5 | train_loss=0.5067 | val_acc=0.6556 | val_f1=0.6228
+[2026-11-28 19:53:30 UTC] Epoch 5/5 | train_loss=0.4845 | val_acc=0.7222 | val_f1=0.7236
+[2026-11-28 19:53:34 UTC] Training COMPLETED in 323.23s. Test accuracy=0.7000, F1=0.6946.

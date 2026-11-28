@@ -1,9 +1,15 @@
 """Idempotent database seeder for AGENTGUARD 5.0."""
 
 import json
+import sys
 from sqlalchemy.orm import Session
 
-from app.config import settings
+from app.config import BASE_DIR, settings
+
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from ml_training.dataset_discovery import DATASET_SPECS  # noqa: E402
 from app.models.db_models import (
     Agent,
     AgentCredential,
@@ -15,55 +21,6 @@ from app.models.db_models import (
 from app.security.auth import hash_api_key
 from app.simulation.agents import AGENT_DEFINITIONS
 from app.simulation.factory import DEFAULT_MACHINES
-
-
-DATASET_DEFINITIONS = [
-    {
-        "dataset_id": "mvtec_ad",
-        "name": "MVTec AD",
-        "category": "Visual Surface Anomaly Detection",
-        "official_source": "https://www.mvtec.com/research-teaching/datasets/mvtec-ad/downloads",
-        "algorithm": "PatchCore-Style Multi-Scale Feature Memory Bank",
-        "model_id": "model_mvtec_ad",
-        "model_name": "MVTec AD One-Class Surface Detector",
-    },
-    {
-        "dataset_id": "visa",
-        "name": "VisA",
-        "category": "Multi-Category Visual Anomaly Detection",
-        "official_source": "https://registry.opendata.aws/visa/",
-        "algorithm": "Multi-Category Deep Feature Distance + Mahalanobis/kNN",
-        "model_id": "model_visa",
-        "model_name": "VisA Multi-Category Visual Anomaly Detector",
-    },
-    {
-        "dataset_id": "mvtec_loco",
-        "name": "MVTec LOCO AD",
-        "category": "Logical & Structural Assembly Anomaly Detection",
-        "official_source": "https://www.mvtec.com/research-teaching/datasets/mvtec-loco-ad",
-        "algorithm": "Spatial Grid Structural + Logical Histogram Deviation",
-        "model_id": "model_mvtec_loco",
-        "model_name": "MVTec LOCO Logical Assembly Detector",
-    },
-    {
-        "dataset_id": "hai",
-        "name": "HAI",
-        "category": "Industrial Sensor & Actuator Time-Series",
-        "official_source": "https://github.com/icsdataset/hai",
-        "algorithm": "Isolation Forest + Random Forest + PyTorch Autoencoder",
-        "model_id": "model_hai",
-        "model_name": "HAI ICS Time-Series Anomaly Detector",
-    },
-    {
-        "dataset_id": "swat",
-        "name": "SWaT",
-        "category": "ICS Control-System Independent Validation",
-        "official_source": "https://www.sutd.edu.sg/itrust/itrust-labs/datasets",
-        "algorithm": "Chronological Isolation Forest + Supervised Validation",
-        "model_id": "model_swat",
-        "model_name": "SWaT ICS Validation Anomaly Detector",
-    },
-]
 
 
 def seed_database(db: Session):
@@ -121,37 +78,49 @@ def seed_database(db: Session):
                     )
                 )
 
-    # Seed 5 Dataset & Model metadata placeholders (never fabricating availability or metrics)
-    for ds in DATASET_DEFINITIONS:
-        ds_path = str((settings.DATA_DIR / ds["dataset_id"]).resolve())
-        if not db.query(DatasetMetadata).filter(DatasetMetadata.dataset_id == ds["dataset_id"]).first():
+    # Remove any legacy dataset IDs not in the 9 configured datasets
+    valid_ids = {s["dataset_id"] for s in DATASET_SPECS}
+    db.query(DatasetMetadata).filter(~DatasetMetadata.dataset_id.in_(valid_ids)).delete(synchronize_session=False)
+    db.query(ModelMetadata).filter(~ModelMetadata.dataset_id.in_(valid_ids)).delete(synchronize_session=False)
+
+    # Seed 9 Dataset & Model metadata placeholders (never fabricating availability or metrics)
+    for spec in DATASET_SPECS:
+        did = spec["dataset_id"]
+        ds_path = str((settings.DATA_DIR / spec["canonical_dir"]).resolve())
+        if not db.query(DatasetMetadata).filter(DatasetMetadata.dataset_id == did).first():
             db.add(
                 DatasetMetadata(
-                    dataset_id=ds["dataset_id"],
-                    name=ds["name"],
-                    category=ds["category"],
-                    official_source=ds["official_source"],
+                    dataset_id=did,
+                    name=spec["name"],
+                    dataset_type=spec["dataset_type"],
+                    category=spec["category"],
+                    official_source=spec["official_source"],
                     path=ds_path,
-                    availability_status="NOT AVAILABLE",
+                    resolved_path=ds_path,
+                    availability_status="NOT DOWNLOADED",
                     num_samples=0,
+                    num_classes=0,
                     num_features=0,
-                    categories_json="[]",
+                    categories_json=json.dumps(spec.get("expected_classes", [])),
                     preprocessing_status="PENDING",
-                    training_status="TRAINING PENDING",
+                    selected_model=spec["default_model"],
+                    training_status="NOT DOWNLOADED",
                     model_status="NOT TRAINED",
                     evaluation_json=json.dumps({"status": "NOT EVALUATED"}),
                 )
             )
-        if not db.query(ModelMetadata).filter(ModelMetadata.model_id == ds["model_id"]).first():
+        model_id = f"model_{did}"
+        if not db.query(ModelMetadata).filter(ModelMetadata.model_id == model_id).first():
             db.add(
                 ModelMetadata(
-                    model_id=ds["model_id"],
-                    dataset_id=ds["dataset_id"],
-                    name=ds["model_name"],
-                    algorithm=ds["algorithm"],
-                    version="1.0.0",
+                    model_id=model_id,
+                    dataset_id=did,
+                    name=f"{spec['name']} Model",
+                    algorithm=spec["default_model"],
+                    version="v1.0.0",
                     artifact_path=None,
                     status="NOT TRAINED",
+                    is_loaded=True,
                     metrics_json=json.dumps({"status": "NOT EVALUATED"}),
                 )
             )

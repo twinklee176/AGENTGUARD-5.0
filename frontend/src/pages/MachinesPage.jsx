@@ -23,9 +23,55 @@ const SIM_MODES = [
   { id: 'abnormal_actuator', label: 'Abnormal Actuator Command' },
 ]
 
+const PREDICTIVE_DATASETS = [
+  { id: 'ai4i', label: 'AI4I 2020 Predictive Maintenance (Failure Classification)' },
+  { id: 'nasa_cmapss', label: 'NASA CMAPSS (Turbofan RUL Prediction)' },
+]
+
 export function MachinesPage({ machines, sensors, onRefresh }) {
   const [selectedMachine, setSelectedMachine] = useState('MACHINE_01')
   const [busyMode, setBusyMode] = useState('')
+  const [pmDataset, setPmDataset] = useState('ai4i')
+  const [pmBusy, setPmBusy] = useState(false)
+  const [pmResult, setPmResult] = useState(null)
+
+  const activeMachineObj = machines.find((m) => m.machine_id === selectedMachine)
+
+  const handleRunPredictiveMaintenance = async () => {
+    setPmBusy(true)
+    setPmResult(null)
+    try {
+      const tempK = activeMachineObj ? activeMachineObj.temperature + 273.15 : 300.0
+      const payload =
+        pmDataset === 'ai4i'
+          ? {
+              Type: 'M',
+              'Air temperature [K]': tempK,
+              'Process temperature [K]': tempK + 10.0,
+              'Rotational speed [rpm]': 1500,
+              'Torque [Nm]': (activeMachineObj?.pressure || 2.5) * 15.0,
+              'Tool wear [min]': Math.round((activeMachineObj?.vibration || 1.2) * 40),
+            }
+          : {
+              time_cycles: 100,
+              setting_1: 0.002,
+              setting_2: 0.0003,
+              setting_3: 100.0,
+              sensor_2: 642.5,
+              sensor_3: 1589.0,
+              sensor_4: 1405.0,
+              sensor_7: 553.5,
+              sensor_11: 47.5,
+              sensor_12: 521.5,
+            }
+      const res = await api.predictMaintenance(pmDataset, payload)
+      setPmResult(res)
+    } catch (err) {
+      setPmResult({ model_available: false, status: 'ERROR', message: err.message })
+    } finally {
+      setPmBusy(false)
+    }
+  }
 
   const triggerMode = async (mode) => {
     setBusyMode(mode)
@@ -171,6 +217,59 @@ export function MachinesPage({ machines, sensors, onRefresh }) {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Predictive Maintenance (Sensor Data Workflow) */}
+      <div className="glass-panel rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Predictive Maintenance (Sensor & Time-Series Workflow)</h3>
+            <p className="text-xs text-slate-400">
+              Dedicated sensor-data inference for AI4I 2020 Predictive Maintenance and NASA CMAPSS RUL Prediction.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={pmDataset}
+              onChange={(e) => {
+                setPmDataset(e.target.value)
+                setPmResult(null)
+              }}
+              className="px-3 py-1.5 rounded-lg bg-navy-900 border border-slate-700 text-xs text-white"
+            >
+              {PREDICTIVE_DATASETS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={handleRunPredictiveMaintenance}
+              disabled={pmBusy}
+              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              {pmBusy ? 'Evaluating...' : 'Evaluate Sensor Risk'}
+            </button>
+          </div>
+        </div>
+
+        {pmResult && (
+          <div className="p-3.5 rounded-lg bg-navy-900/70 border border-slate-800 text-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-300 font-semibold">
+                {pmDataset === 'ai4i' ? 'AI4I 2020 Failure Prediction' : 'NASA CMAPSS RUL Estimate'}
+              </span>
+              <StatusBadge value={pmResult.status} />
+            </div>
+            {!pmResult.model_available ? (
+              <p className="text-amber-300">{pmResult.message}</p>
+            ) : (
+              <pre className="font-mono text-[11px] text-slate-200 whitespace-pre-wrap">
+                {JSON.stringify(pmResult, null, 2)}
+              </pre>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

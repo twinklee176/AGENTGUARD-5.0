@@ -1,0 +1,10 @@
+{
+  "model_id": "model_ai4i",
+  "dataset_id": "ai4i",
+  "name": "ai4i Predictive Classifier",
+  "algorithm": "HistGradientBoosting",
+  "version": "v1.0.2",
+  "artifact_path": "C:\\Users\\twink\\.gemini\\antigravity\\scratch\\AGENTGUARD-5.0\\models\\ai4i\\model.joblib",
+  "status": "COMPLETED",
+  "last_trained_at": "2026-11-28T19:49:29.549798+00:00"
+}

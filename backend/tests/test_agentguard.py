@@ -3,6 +3,7 @@
 import io
 import json
 from datetime import datetime, timedelta, timezone
+import sys
 from pathlib import Path
 import tempfile
 
@@ -12,14 +13,18 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.config import BASE_DIR, settings
+from app.database import Base, SessionLocal, engine, ensure_metadata_schema
 from app.main import app
-from app.ml.hai.pipeline import train_and_evaluate_hai
-from app.ml.swat.pipeline import train_and_evaluate_swat
-from app.ml.visual.mvtec_ad import predict_mvtec_ad, train_and_evaluate_mvtec_ad
-from app.ml.visual.mvtec_loco import predict_mvtec_loco, train_and_evaluate_mvtec_loco
-from app.ml.visual.visa import predict_visa, train_and_evaluate_visa
+
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from ml_training.dataset_discovery import discover_all_datasets
+from ml_training.nasa_rul_training import predict_nasa_rul, train_nasa_cmapss
+from ml_training.object_detection_training import predict_gc10det, train_gc10det
+from ml_training.sensor_classification_training import predict_sensor_failure, train_sensor_classification
+from ml_training.visual_classification_training import predict_visual_classification, train_visual_classification
 from app.models.db_models import AuditLog, Machine
 from app.security.auth import rate_limiter, replay_protector
 from app.services.seeder import seed_database
@@ -30,7 +35,7 @@ from app.simulation.factory import reset_factory_defaults
 @pytest.fixture(autouse=True)
 def clean_state():
     Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    ensure_metadata_schema()
     rate_limiter.reset()
     replay_protector.reset()
     db = SessionLocal()
@@ -283,99 +288,117 @@ def test_13_and_14_audit_log_persistence_and_api_integration(client):
 
     assert client.get("/api/status").status_code == 200
     assert client.get("/api/agents").status_code == 200
-    assert client.get("/api/datasets").status_code == 200
+    ds_resp = client.get("/api/datasets")
+    assert ds_resp.status_code == 200
+    ds_ids = {d["dataset_id"] for d in ds_resp.json()["datasets"]}
+    assert ds_ids == {"neu_surface_defect", "gc10det", "ai4i", "nasa_cmapss"}
     assert client.get("/api/models").status_code == 200
     assert client.get("/api/sensors").status_code == 200
+    assert client.get("/api/reports/training").status_code == 200
+
+    # Ensure sensor datasets cannot be routed to visual image inspection
+    bad_vis = client.post(
+        "/api/inspection/predict",
+        data={"dataset_id": "ai4i"},
+        files={"file": ("test.png", b"fake-img", "image/png")},
+    )
+    assert bad_vis.status_code == 400
 
 
 def test_15_and_16_ml_pipelines_training_loading_and_inference():
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        models_dir = tmp_path / "models"
 
-        # 1) MVTec AD temp sample
-        mvtec_dir = tmp_path / "mvtec_ad" / "screw"
-        (mvtec_dir / "train" / "good").mkdir(parents=True)
-        (mvtec_dir / "test" / "good").mkdir(parents=True)
-        (mvtec_dir / "test" / "scratch").mkdir(parents=True)
-        for i in range(4):
-            img = np.full((128, 128, 3), 180, dtype=np.uint8)
-            cv2.circle(img, (64, 64), 24, (90, 90, 90), -1)
-            cv2.imwrite(str(mvtec_dir / "train" / "good" / f"g_{i}.png"), img)
-        cv2.imwrite(str(mvtec_dir / "test" / "good" / "tg_0.png"), img)
-        bad_img = img.copy()
-        cv2.line(bad_img, (10, 10), (110, 110), (0, 0, 255), 4)
-        cv2.imwrite(str(mvtec_dir / "test" / "scratch" / "tb_0.png"), bad_img)
+        # 1) NEU Surface Defect temp sample (Image Classification + Grad-CAM)
+        neu_dir = tmp_path / "data" / "neu_surface_defect"
+        for cls_name, color in [("crazing", (120, 120, 120)), ("scratches", (40, 200, 200))]:
+            (neu_dir / "train" / "images" / cls_name).mkdir(parents=True)
+            (neu_dir / "validation" / "images" / cls_name).mkdir(parents=True)
+            for i in range(4):
+                img = np.full((64, 64, 3), color, dtype=np.uint8)
+                cv2.imwrite(str(neu_dir / "train" / "images" / cls_name / f"{cls_name}_{i}.jpg"), img)
+            for i in range(2):
+                img = np.full((64, 64, 3), color, dtype=np.uint8)
+                cv2.imwrite(str(neu_dir / "validation" / "images" / cls_name / f"{cls_name}_v{i}.jpg"), img)
 
-        res_mv = train_and_evaluate_mvtec_ad(tmp_path / "mvtec_ad", models_dir, category="screw")
-        assert Path(res_mv["artifact_path"]).exists()
-        _, enc = cv2.imencode(".png", bad_img)
-        pred_mv = predict_mvtec_ad(enc.tobytes(), models_dir, category="screw")
-        assert pred_mv["model_available"] is True
-        assert "heatmap_data_url" in pred_mv
+        neu_model_dir = tmp_path / "models" / "neu_surface_defect"
+        res_neu = train_visual_classification(
+            "neu_surface_defect", neu_dir, neu_model_dir, image_size=64, batch_size=4, epochs=2
+        )
+        assert Path(res_neu["artifact_path"]).exists()
+        _, enc = cv2.imencode(".png", np.full((64, 64, 3), (120, 120, 120), dtype=np.uint8))
+        pred_neu = predict_visual_classification(enc.tobytes(), neu_model_dir)
+        assert pred_neu["model_available"] is True
+        assert "heatmap_data_url" in pred_neu
 
-        # 2) VisA temp sample
-        visa_dir = tmp_path / "visa" / "pcb1" / "Data" / "Images"
-        (visa_dir / "Normal").mkdir(parents=True)
-        (visa_dir / "Anomaly").mkdir(parents=True)
-        for i in range(4):
-            cv2.imwrite(str(visa_dir / "Normal" / f"n_{i}.png"), img)
-        cv2.imwrite(str(visa_dir / "Anomaly" / "a_0.png"), bad_img)
-        res_va = train_and_evaluate_visa(tmp_path / "visa", models_dir)
-        assert Path(res_va["artifact_path"]).exists()
-        pred_va = predict_visa(enc.tobytes(), models_dir, category="pcb1")
-        assert pred_va["model_available"] is True
+        # 2) GC10-DET temp sample (Object Detection with VOC XML)
+        gc_dir = tmp_path / "data" / "gc10det"
+        (gc_dir / "images").mkdir(parents=True)
+        (gc_dir / "annotations").mkdir(parents=True)
+        for i in range(8):
+            img = np.full((64, 64, 3), 180, dtype=np.uint8)
+            cv2.rectangle(img, (10, 10), (40, 40), (20, 20, 220), -1)
+            cv2.imwrite(str(gc_dir / "images" / f"gc_{i}.jpg"), img)
+            xml_txt = (
+                "<annotation><size><width>64</width><height>64</height></size>"
+                "<object><name>crease</name><bndbox><xmin>10</xmin><ymin>10</ymin>"
+                "<xmax>40</xmax><ymax>40</ymax></bndbox></object></annotation>"
+            )
+            (gc_dir / "annotations" / f"gc_{i}.xml").write_text(xml_txt, encoding="utf-8")
 
-        # 3) MVTec LOCO temp sample
-        loco_dir = tmp_path / "mvtec_loco" / "breakfast_box"
-        (loco_dir / "train" / "good").mkdir(parents=True)
-        (loco_dir / "test" / "good").mkdir(parents=True)
-        (loco_dir / "test" / "logical_anomalies").mkdir(parents=True)
-        for i in range(4):
-            cv2.imwrite(str(loco_dir / "train" / "good" / f"l_{i}.png"), img)
-        cv2.imwrite(str(loco_dir / "test" / "good" / "lg_0.png"), img)
-        empty_img = np.full((128, 128, 3), 245, dtype=np.uint8)
-        cv2.imwrite(str(loco_dir / "test" / "logical_anomalies" / "la_0.png"), empty_img)
-        res_lo = train_and_evaluate_mvtec_loco(tmp_path / "mvtec_loco", models_dir)
-        assert Path(res_lo["artifact_path"]).exists()
-        _, enc_empty = cv2.imencode(".png", empty_img)
-        pred_lo = predict_mvtec_loco(enc_empty.tobytes(), models_dir)
-        assert pred_lo["model_available"] is True
+        gc_model_dir = tmp_path / "models" / "gc10det"
+        res_gc = train_gc10det("gc10det", gc_dir, gc_model_dir, image_size=64, batch_size=4, epochs=2)
+        assert Path(res_gc["artifact_path"]).exists()
+        pred_gc = predict_gc10det(enc.tobytes(), gc_model_dir)
+        assert pred_gc["model_available"] is True
+        assert "bounding_boxes" in pred_gc
 
-        # 4) HAI temp CSV
-        hai_dir = tmp_path / "hai"
-        hai_dir.mkdir()
-        rng = np.random.default_rng(1)
-        df_hai = pd.DataFrame(
+        # 3) AI4I 2020 Predictive Maintenance temp CSV (Sensor Classification)
+        ai4i_dir = tmp_path / "data" / "ai4i"
+        ai4i_dir.mkdir(parents=True)
+        rng = np.random.default_rng(7)
+        n_rows = 60
+        fail_flags = [0] * 45 + [1] * 15
+        df_ai4i = pd.DataFrame(
             {
-                "timestamp": pd.date_range("2026-01-01", periods=120, freq="s").astype(str),
-                "P1_PIT01": rng.normal(10.0, 0.2, 120),
-                "P1_TIT01": rng.normal(50.0, 0.5, 120),
-                "attack": [0] * 90 + [1] * 30,
+                "UDI": range(1, n_rows + 1),
+                "Product ID": [f"M{i}" for i in range(n_rows)],
+                "Type": ["M"] * n_rows,
+                "Air temperature [K]": rng.normal(300.0, 2.0, n_rows),
+                "Process temperature [K]": rng.normal(310.0, 2.0, n_rows),
+                "Rotational speed [rpm]": rng.normal(1500, 100, n_rows),
+                "Torque [Nm]": [35.0] * 45 + [70.0] * 15,
+                "Tool wear [min]": [50] * 45 + [210] * 15,
+                "Machine failure": fail_flags,
             }
         )
-        df_hai.loc[90:, "P1_PIT01"] += 8.0
-        df_hai.to_csv(hai_dir / "hai_sample.csv", index=False)
-        res_hai = train_and_evaluate_hai(hai_dir, models_dir)
-        assert Path(res_hai["artifact_path"]).exists()
-        assert "isolation_forest" in res_hai["metrics"]
+        df_ai4i.to_csv(ai4i_dir / "ai4i2020.csv", index=False)
+        ai4i_model_dir = tmp_path / "models" / "ai4i"
+        res_ai4i = train_sensor_classification("ai4i", ai4i_dir, ai4i_model_dir)
+        assert Path(res_ai4i["artifact_path"]).exists()
+        pred_ai4i = predict_sensor_failure({"Type": "M", "Torque [Nm]": 72.0, "Tool wear [min]": 220}, ai4i_model_dir)
+        assert pred_ai4i["model_available"] is True
+        assert "failure_probability" in pred_ai4i
 
-        # 5) SWaT temp CSV
-        swat_dir = tmp_path / "swat"
-        swat_dir.mkdir()
-        df_swat = pd.DataFrame(
-            {
-                "Timestamp": pd.date_range("2026-01-01", periods=100, freq="s").astype(str),
-                "FIT101": rng.normal(2.5, 0.1, 100),
-                "LIT101": rng.normal(500.0, 4.0, 100),
-                "Normal/Attack": ["Normal"] * 75 + ["Attack"] * 25,
-            }
-        )
-        df_swat.loc[75:, "FIT101"] += 5.0
-        df_swat.to_csv(swat_dir / "swat_sample.csv", index=False)
-        res_swat = train_and_evaluate_swat(swat_dir, models_dir)
-        assert Path(res_swat["artifact_path"]).exists()
-        assert "isolation_forest" in res_swat["metrics"]
+        # 4) NASA CMAPSS temp TXT (Engine-Level RUL Regression)
+        nasa_dir = tmp_path / "data" / "nasa_cmapss"
+        nasa_dir.mkdir(parents=True)
+        rows = []
+        for unit in range(1, 7):
+            for cyc in range(1, 21):
+                vals = [unit, cyc, 0.001, 0.0002, 100.0] + [float(500 + cyc * 0.5 + i) for i in range(21)]
+                rows.append(" ".join(str(v) for v in vals))
+        (nasa_dir / "train_FD001.txt").write_text("\n".join(rows), encoding="utf-8")
+        nasa_model_dir = tmp_path / "models" / "nasa_cmapss"
+        res_nasa = train_nasa_cmapss("nasa_cmapss", nasa_dir, nasa_model_dir)
+        assert Path(res_nasa["artifact_path"]).exists()
+        pred_nasa = predict_nasa_rul({"time_cycles": 15, "sensor_1": 507.0}, nasa_model_dir)
+        assert pred_nasa["model_available"] is True
+        assert "predicted_rul_cycles" in pred_nasa
+
+        # Discovery check returns exactly 4 datasets
+        disc = discover_all_datasets(tmp_path / "data")
+        assert len(disc["datasets"]) == 4
 
 
 def test_17_websocket_event_delivery(client):

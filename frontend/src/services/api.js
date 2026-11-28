@@ -95,7 +95,14 @@ export const api = {
     return request('/inspection/predict', { method: 'POST', body: fd })
   },
 
-  scanDatasets: () => request('/datasets/scan', { method: 'POST' }),
+  predictMaintenance: (datasetId, sensorData) =>
+    request('/maintenance/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset_id: datasetId, sensor_data: sensorData }),
+    }),
+
+  scanDatasets: () => request('/datasets/refresh', { method: 'POST' }),
 
   updateDatasetPath: (datasetId, path) =>
     request(`/datasets/${datasetId}/path`, {
@@ -112,10 +119,29 @@ export const api = {
     return request(`/datasets/${datasetId}/upload`, { method: 'POST', body: fd })
   },
 
-  trainDataset: (datasetId, category) =>
-    request(`/datasets/${datasetId}/train${category ? `?category=${encodeURIComponent(category)}` : ''}`, {
+  trainDataset: (datasetId, opts = {}) => {
+    const params = new URLSearchParams()
+    if (opts.sample_limit) params.set('sample_limit', String(opts.sample_limit))
+    if (opts.image_size) params.set('image_size', String(opts.image_size))
+    if (opts.batch_size) params.set('batch_size', String(opts.batch_size))
+    if (opts.epochs) params.set('epochs', String(opts.epochs))
+    if (opts.background !== undefined) params.set('background', String(opts.background))
+    const qs = params.toString()
+    return request(`/datasets/${datasetId}/train${qs ? `?${qs}` : ''}`, {
       method: 'POST',
-    }),
+    })
+  },
+
+  cancelTraining: (datasetId) =>
+    request(`/datasets/${datasetId}/cancel`, { method: 'POST' }),
+
+  getDatasetLogs: (datasetId) => request(`/datasets/${datasetId}/logs`),
+
+  getTrainingReport: () => request('/reports/training'),
+
+  loadModel: (datasetId) => request(`/models/${datasetId}/load`, { method: 'POST' }),
+
+  unloadModel: (datasetId) => request(`/models/${datasetId}/unload`, { method: 'POST' }),
 
   updatePolicy: (payload) =>
     request('/policy', {

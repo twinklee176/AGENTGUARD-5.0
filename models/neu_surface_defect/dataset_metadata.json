@@ -1,0 +1,10 @@
+{
+  "dataset_id": "neu_surface_defect",
+  "source_dir": "C:\\Users\\twink\\.gemini\\antigravity\\scratch\\AGENTGUARD-5.0\\data\\neu_surface_defect",
+  "split_mode": "official_split_preserved",
+  "train_count": 1440,
+  "val_count": 180,
+  "test_count": 180,
+  "num_classes": 6,
+  "is_sampled": false
+}

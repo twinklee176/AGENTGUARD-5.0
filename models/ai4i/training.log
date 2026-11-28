@@ -1,0 +1,6 @@
+[2026-11-28 19:36:06 UTC] Starting sensor classification training for 'ai4i' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\ai4i'.
+[2026-11-28 19:36:12 UTC] ai4i training COMPLETED in 3.22s. Best=HistGradientBoosting, F1=1.0.
+[2026-11-28 19:39:49 UTC] Starting sensor classification training for 'ai4i' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\ai4i'.
+[2026-11-28 19:39:57 UTC] ai4i training COMPLETED in 7.13s. Best=HistGradientBoosting, F1=1.0.
+[2026-11-28 19:46:55 UTC] Starting sensor classification training for 'ai4i' from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\ai4i'.
+[2026-11-28 19:49:29 UTC] ai4i training COMPLETED in 142.91s. Best=HistGradientBoosting, F1=1.0.

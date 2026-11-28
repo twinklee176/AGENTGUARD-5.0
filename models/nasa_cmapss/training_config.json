@@ -1,0 +1,6 @@
+{
+  "dataset_id": "nasa_cmapss",
+  "rul_cap": 125,
+  "split_strategy": "GroupShuffleSplit(unit_nr)",
+  "sample_limit": null
+}

@@ -5,7 +5,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal, ensure_metadata_schema
 from app.ml.registry import sync_datasets_and_models
 from app.routes.api import router as api_router
 from app.services.seeder import seed_database
@@ -32,7 +32,7 @@ async def _sensor_telemetry_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    ensure_metadata_schema()
     db = SessionLocal()
     try:
         seed_database(db)

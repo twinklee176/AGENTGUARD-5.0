@@ -95,3 +95,19 @@ class MachineLimitsUpdateRequest(BaseModel):
 
 class DatasetPathUpdateRequest(BaseModel):
     path: str = Field(..., min_length=1, max_length=500)
+
+
+class TrainDatasetsRequest(BaseModel):
+    dataset_ids: List[str] = Field(..., min_length=1)
+    sample_limit: Optional[int] = Field(default=None, ge=10, le=500000)
+    image_size: int = Field(default=96, ge=32, le=512)
+    batch_size: int = Field(default=16, ge=2, le=128)
+    epochs: int = Field(default=5, ge=1, le=100)
+    output_dir: Optional[str] = None
+    overwrite: bool = True
+    background: bool = True
+
+
+class MaintenancePredictRequest(BaseModel):
+    dataset_id: str = Field(..., pattern="^(ai4i|nasa_cmapss)$")
+    sensor_data: Dict[str, Any] = Field(default_factory=dict)

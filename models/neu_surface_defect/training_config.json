@@ -1,0 +1,12 @@
+{
+  "dataset_id": "neu_surface_defect",
+  "architecture": "LightweightSurfaceCNN",
+  "image_size": 96,
+  "batch_size": 16,
+  "epochs": 5,
+  "learning_rate": 0.001,
+  "sample_limit": null,
+  "is_sampled": false,
+  "seed": 42,
+  "device": "cpu"
+}

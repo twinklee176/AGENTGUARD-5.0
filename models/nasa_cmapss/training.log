@@ -1,0 +1,4 @@
+[2026-11-28 19:40:01 UTC] Starting NASA CMAPSS RUL training from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\nasa_cmapss'.
+[2026-11-28 19:40:12 UTC] NASA CMAPSS training COMPLETED in 11.05s. MAE=11.71, RMSE=17.25, R2=0.8290.
+[2026-11-28 19:42:37 UTC] Starting NASA CMAPSS RUL training from 'C:\Users\twink\.gemini\antigravity\scratch\AGENTGUARD-5.0\data\nasa_cmapss'.
+[2026-11-28 19:42:53 UTC] NASA CMAPSS training COMPLETED in 14.9s. MAE=11.71, RMSE=17.25, R2=0.8290.

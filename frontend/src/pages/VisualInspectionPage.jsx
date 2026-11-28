@@ -4,14 +4,13 @@ import { api } from '../services/api'
 import { StatusBadge } from '../components/StatusBadge'
 
 const VISUAL_DATASETS = [
-  { id: 'mvtec_ad', label: 'MVTec AD (Surface Defect Detection)' },
-  { id: 'visa', label: 'VisA (Multi-Category Visual Anomaly)' },
-  { id: 'mvtec_loco', label: 'MVTec LOCO AD (Logical & Structural)' },
+  { id: 'neu_surface_defect', label: 'NEU Surface Defect Database (Image Classification)' },
+  { id: 'gc10det', label: 'GC10-DET (Industrial Defect Detection)' },
 ]
 
 export function VisualInspectionPage({ datasets = [], models = [] }) {
-  const [datasetId, setDatasetId] = useState('mvtec_ad')
-  const [category, setCategory] = useState('screw')
+  const [datasetId, setDatasetId] = useState('neu_surface_defect')
+  const [category, setCategory] = useState('')
   const [file, setFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -55,7 +54,7 @@ export function VisualInspectionPage({ datasets = [], models = [] }) {
         <div>
           <h2 className="text-xl font-bold text-white">Industrial Visual Inspection</h2>
           <p className="text-xs text-slate-400">
-            Separate one-class & structural anomaly pipelines for MVTec AD, VisA, and MVTec LOCO AD.
+            Separate visual defect pipelines for NEU Surface Defect Database and GC10-DET.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -95,7 +94,7 @@ export function VisualInspectionPage({ datasets = [], models = [] }) {
               type="text"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="e.g. screw, pcb1, breakfast_box"
+              placeholder="e.g. crazing, inclusion, scratches"
               list="visual-cats"
               className="w-full px-3 py-2 rounded-lg bg-navy-900 border border-slate-700 text-xs text-white font-mono"
             />
@@ -187,22 +186,27 @@ export function VisualInspectionPage({ datasets = [], models = [] }) {
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="p-2.5 rounded-lg bg-navy-900/70 border border-slate-800">
-                      <span className="text-slate-400 block">Anomaly Score</span>
-                      <span className="font-mono text-white font-bold">{result.anomaly_score}</span>
+                      <span className="text-slate-400 block">Predicted Class</span>
+                      <span className="font-mono text-cyan-300 font-bold">{result.predicted_class || 'N/A'}</span>
                     </div>
                     <div className="p-2.5 rounded-lg bg-navy-900/70 border border-slate-800">
-                      <span className="text-slate-400 block">Threshold</span>
-                      <span className="font-mono text-slate-200">{result.threshold}</span>
+                      <span className="text-slate-400 block">Confidence / Score</span>
+                      <span className="font-mono text-white font-bold">{result.confidence ?? result.anomaly_score}</span>
                     </div>
                     <div className="p-2.5 rounded-lg bg-navy-900/70 border border-slate-800">
-                      <span className="text-slate-400 block">Localized Regions</span>
-                      <span className="font-mono text-cyan-300">{result.localized_regions?.length ?? 0}</span>
+                      <span className="text-slate-400 block">Model Version</span>
+                      <span className="font-mono text-slate-200">{result.model_version || 'v1.0.0'}</span>
                     </div>
                     <div className="p-2.5 rounded-lg bg-navy-900/70 border border-slate-800">
                       <span className="text-slate-400 block">Inference Time</span>
                       <span className="font-mono text-slate-200">{result.inference_time_ms} ms</span>
                     </div>
                   </div>
+                  {result.heatmap_label && (
+                    <p className="text-[11px] text-amber-300/90 font-mono">
+                      {result.heatmap_label}
+                    </p>
+                  )}
                   <p className="text-xs text-slate-300 bg-navy-900/60 p-3 rounded-lg border border-slate-800">
                     {result.explanation}
                   </p>
