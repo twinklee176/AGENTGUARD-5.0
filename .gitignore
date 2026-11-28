@@ -1,47 +1,8 @@
-
-# Python
-__pycache__/
-*.pyc
-.venv/
-venv/
-env/
-
-# Environment secrets
-.env
-.env.*
-!.env.example
-
-# Node
-node_modules/
-frontend/node_modules/
-frontend/dist/
-
-# IDE
-.vscode/
-.idea/
-
-# Logs and temporary files
-*.log
-temp/
-tmp/
-.cache/
-
-# Datasets - keep original datasets local
 data/
-datasets/
-
-# Model checkpoints - avoid uploading large files
-*.pth
-*.pt
-*.onnx
-*.h5
-*.pkl
-*.joblib
-
-# Python test/cache
-.pytest_cache/
-.mypy_cache/
-
-# OS
-.DS_Store
-Thumbs.db
+*.db
+*.sqlite
+*.sqlite3
+.venv/
+__pycache__/
+node_modules/
+.env
